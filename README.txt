@@ -1,2 +1,2 @@
-ماسک جادوگر V3.0
-همه فایل‌ها را در ریشه یک میزبان HTTPS قرار دهید. index.html را باز کنید و از منوی Chrome گزینه نصب یا افزودن به صفحه اصلی را انتخاب کنید. برای به‌روزرسانی فایل‌ها را در همان آدرس جایگزین کنید و نام CACHE در sw.js را تغییر دهید. قبل از به‌روزرسانی پروژه را ذخیره کنید. مدل MediaPipe در اولین استفاده از اینترنت دریافت می‌شود. پردازش تصاویر محلی است. ابزارهای دستی بدون مدل فعال هستند.
+Wizard Mask V3.2 test
+Replace index.html, sw.js and existing workflow .github/workflows/build-wizard-apk.yml. Keep icons and manifest. Run Actions manually. Back up projects before installing; debug signature may differ. Android build and device tests pending. PNG import supports transparent cutout, not black/white mask alone. Existing JSON projects supported.
