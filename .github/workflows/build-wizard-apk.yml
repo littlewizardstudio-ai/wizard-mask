@@ -20,15 +20,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/{java/ai/littlewizard/mask,assets,res/drawable}
           cp icon-512.png android/app/src/main/res/drawable/wizard.png
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('index.html').read_text()
-          p=p.replace('function download(blob,name){','function download(blob,name){if(blob && window.WizardNative){let r=new FileReader();r.onload=()=>WizardNative.save(name,r.result);r.readAsDataURL(blob);return;}')
-          p=p.replace("if('serviceWorker' in navigator&&location.protocol==='https:')", "if(!window.WizardNative&&'serviceWorker' in navigator&&location.protocol==='https:')")
-          p=p.replace("$('updates').onclick=async()=>{", "$('updates').onclick=async()=>{if(window.WizardNative){WizardNative.updates();return;}")
-          p=p.replace('</body>', '<script>if(window.WizardNative){document.getElementById("install").hidden=true;document.getElementById("updateinfo").textContent="نسخه اندروید آزمایشی ۳.۱ — ابزارهای دستی آفلاین";}</script></body>')
-          Path('android/app/src/main/assets/index.html').write_text(p)
-          PY
+          cp index.html icon-192.png android/app/src/main/assets/
           cat > android/settings.gradle <<'GRADLE'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
@@ -40,7 +32,7 @@ jobs:
           android {
             namespace 'ai.littlewizard.mask'
             compileSdk 34
-            defaultConfig { applicationId 'ai.littlewizard.mask'; minSdk 26; targetSdk 34; versionCode 31; versionName '3.1-test' }
+            defaultConfig { applicationId 'ai.littlewizard.mask'; minSdk 26; targetSdk 34; versionCode 32; versionName '3.2-test' }
           }
           GRADLE
           cat > android/app/src/main/AndroidManifest.xml <<'XML'
@@ -62,15 +54,15 @@ jobs:
             @Override public void onCreate(Bundle b){super.onCreate(b);web=new WebView(this);setContentView(web);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(true);web.addJavascriptInterface(new Bridge(),"WizardNative");
               web.setWebViewClient(new WebViewClient(){
                 @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!HOME.equals(r.getUrl().toString());}
-                @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){if(HOME.equals(r.getUrl().toString()))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));}catch(IOException e){} return super.shouldInterceptRequest(v,r);}
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){if(HOME.equals(r.getUrl().toString()))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));}catch(IOException e){} if(("https://appassets.androidplatform.net/icon-192.png").equals(r.getUrl().toString()))try{return new WebResourceResponse("image/png",null,getAssets().open("icon-192.png"));}catch(IOException e){} return super.shouldInterceptRequest(v,r);}
               });
-              web.setWebChromeClient(new WebChromeClient(){@Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){if(picker!=null)picker.onReceiveValue(null);picker=cb;try{startActivityForResult(p.createIntent(),1);}catch(Exception e){picker.onReceiveValue(null);picker=null;}return true;}});web.loadUrl(HOME);
+              web.setWebChromeClient(new WebChromeClient(){@Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){if(picker!=null)picker.onReceiveValue(null);picker=cb;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,1);}catch(Exception e){picker.onReceiveValue(null);picker=null;}return true;}});web.loadUrl(HOME);
             }
             class Bridge {
               @JavascriptInterface public void save(String name,String data){runOnUiThread(()->{try{if(pending!=null)return;pending=Base64.decode(data.substring(data.indexOf(',')+1),Base64.DEFAULT);Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(name.endsWith(".png")?"image/png":name.endsWith(".jpg")?"image/jpeg":"application/json");i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,2);}catch(Exception e){pending=null;Toast.makeText(MainActivity.this,"خطا در ذخیره",Toast.LENGTH_LONG).show();}});}
               @JavascriptInterface public void updates(){runOnUiThread(()->new AlertDialog.Builder(MainActivity.this).setMessage("برای نسخه جدید اندروید، صفحه ساخت برنامه در GitHub را بررسی کن. ابتدا پروژه را ذخیره کن.").setPositiveButton("GitHub",(d,w)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/littlewizardstudio-ai/wizard-mask/actions")))).setNegativeButton("بستن",null).show());}
             }
-            @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==1&&picker!=null){picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));picker=null;}if(r==2){try{if(c==RESULT_OK&&d!=null&&pending!=null){try(OutputStream o=getContentResolver().openOutputStream(d.getData())){o.write(pending);}Toast.makeText(this,"فایل ذخیره شد",Toast.LENGTH_SHORT).show();}}catch(Exception e){Toast.makeText(this,"خطا در ذخیره",Toast.LENGTH_LONG).show();}finally{pending=null;}}}
+            @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==1&&picker!=null){picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));picker=null;}if(r==2){try{if(c==RESULT_OK&&d!=null&&pending!=null){try(OutputStream o=getContentResolver().openOutputStream(d.getData())){o.write(pending);}web.evaluateJavascript("nativeSaveResult(true, 'فایل ذخیره شد')",null);Toast.makeText(this,"فایل ذخیره شد",Toast.LENGTH_SHORT).show();}}catch(Exception e){Toast.makeText(this,"خطا در ذخیره",Toast.LENGTH_LONG).show();}finally{if(c!=RESULT_OK)web.evaluateJavascript("nativeSaveResult(false, 'ذخیره لغو شد')",null);pending=null;}}}
           }
           JAVA
       - name: Build test APK
@@ -78,5 +70,5 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: Wizard-Mask-V3.1-test
+          name: Wizard-Mask-V3.2-test
           path: android/app/build/outputs/apk/debug/app-debug.apk
